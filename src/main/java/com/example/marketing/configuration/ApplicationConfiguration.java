@@ -13,49 +13,45 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.example.marketing.repository.UserRepository;
 
-import lombok.RequiredArgsConstructor;
-
 @Configuration
-@RequiredArgsConstructor
 public class ApplicationConfiguration {
 
 	private final UserRepository userRepository;
 
-	/**
-	 * Bean para cargar usuarios desde la base de datos
-	 */
-	@Bean
-	public UserDetailsService userDetailsService() {
-		return username -> userRepository.findByEmail(username)
-				.orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado: " + username));
+	public ApplicationConfiguration(UserRepository userRepository) {
+		this.userRepository = userRepository;
 	}
 
-	/**
-	 * Bean para encriptar passwords con BCrypt
-	 */
 	@Bean
-	public PasswordEncoder passwordEncoder() {
+	UserDetailsService userDetailsService() {
+		return username -> userRepository.findByEmail(username)
+				.orElseThrow(() -> new UsernameNotFoundException("User not found"));
+	}
+
+	@Bean
+	BCryptPasswordEncoder passwordEncoder() {
 		return new BCryptPasswordEncoder();
 	}
 
-	/**
-	 * Bean para el manager de autenticación
-	 */
 	@Bean
-	public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
+	public AuthenticationManager authenticationManager(
+			AuthenticationConfiguration config) throws Exception {
 		return config.getAuthenticationManager();
 	}
 
-	/**
-	 * Provider de autenticación que usa UserDetailsService y PasswordEncoder
-	 */
 	@Bean
 	public AuthenticationProvider authenticationProvider(
 			PasswordEncoder passwordEncoder,
 			UserDetailsService userDetailsService) {
+
 		DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
+
+		// ❗ IMPORTANTE: setear el UserDetailsService
 		provider.setUserDetailsService(userDetailsService);
+
+		// ❗ IMPORTANTE: setear el passwordEncoder
 		provider.setPasswordEncoder(passwordEncoder);
+
 		return provider;
 	}
 }

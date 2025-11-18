@@ -1,65 +1,50 @@
 package com.example.marketing.mapper;
 
+import java.time.OffsetDateTime;
+import java.util.Iterator;
+import java.util.Set;
+
 import com.example.marketing.dto.UserRequest;
 import com.example.marketing.dto.UserResponse;
+import com.example.marketing.model.Role;
 import com.example.marketing.model.User;
 
-import java.util.stream.Collectors;
+public final class UserMapper {
 
-public class UserMapper {
+	public static UserResponse toResponse(User user) {
+		if (user == null) return null;
 
-	/**
-	 * Convierte de entidad User a DTO UserResponse
-	 */
-	public static UserResponse toResponse(User entity) {
-		if (entity == null) return null;
+		Set<Role> roles = user.getAuthorities();
+		Role firstElement = new Role();
+		if (!roles.isEmpty()) {
+			Iterator<Role> iterator = roles.iterator();
+			firstElement = iterator.next();
+		}
 
 		return UserResponse.builder()
-				.userId(entity.getUserId())
-				.fullName(entity.getFullName())
-				.email(entity.getEmail())
-				.isActive(entity.getIsActive())
-				.creationDate(entity.getCreationDate())
-				.roles(entity.getRoles() != null
-						? entity.getRoles().stream()
-						.map(role -> role.getRoleName())
-						.collect(Collectors.toList())
-						: null)
+				.email(user.getEmail())
+				.role(firstElement.getRoleName())
 				.build();
 	}
 
-	/**
-	 * Convierte de DTO UserRequest a entidad User nueva
-	 * NOTA: El password será hasheado en el servicio
-	 */
-	public static User toEntity(UserRequest request) {
-		if (request == null) return null;
+	public static User toEntity(UserRequest dto) {
+		if (dto == null) return null;
 
-		User entity = new User();
-		entity.setFullName(request.fullName());
-		entity.setEmail(request.email());
-		// Password se asigna sin hashear, el servicio lo hasheará
-		entity.setPasswordHash(request.password());
-		entity.setIsActive(request.isActive());
-		return entity;
+		User user = User.builder()
+				.email(dto.getEmail())
+				.fullName(dto.getFullName())           // ← AGREGAR ESTA LÍNEA
+				.password(dto.getPassword())
+				.active(dto.getIsActive())             // ← AGREGAR ESTA LÍNEA
+				.creationDate(OffsetDateTime.now())    // ← AGREGAR ESTA LÍNEA
+				.build();
+		return user;
 	}
 
-	/**
-	 * Copia los valores del DTO UserRequest sobre una entidad User existente
-	 * Usado para actualizaciones
-	 */
-	public static void copyToEntity(UserRequest request, User entity) {
-		if (request == null || entity == null) return;
-
-		entity.setFullName(request.fullName());
-		entity.setEmail(request.email());
-
-		// Solo actualizar password si se proporciona uno nuevo
-		if (request.password() != null && !request.password().isBlank()) {
-			// Password se asigna sin hashear, el servicio lo hasheará
-			entity.setPasswordHash(request.password());
-		}
-
-		entity.setIsActive(request.isActive());
+	public static void copyToEntity(UserRequest dto, User entity) {
+		if (dto == null || entity == null) return;
+		entity.setEmail(dto.getEmail());
+		entity.setFullName(dto.getFullName());         // ← AGREGAR ESTA LÍNEA
+		entity.setPassword(dto.getPassword());
+		entity.setActive(dto.getIsActive());           // ← AGREGAR ESTA LÍNEA
 	}
 }

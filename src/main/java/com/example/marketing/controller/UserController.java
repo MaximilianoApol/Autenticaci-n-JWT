@@ -1,108 +1,80 @@
 package com.example.marketing.controller;
 
-import java.util.List;
-
+import com.example.marketing.dto.UserLoginRequest;
+import com.example.marketing.dto.UserLoginResponse;
+import com.example.marketing.dto.UserRequest;
+import com.example.marketing.mapper.UserLoginMapper;
+import com.example.marketing.model.User;
+import com.example.marketing.service.JwtService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.tags.Tag;
-
-import com.example.marketing.dto.UserRequest;
 import com.example.marketing.dto.UserResponse;
-import com.example.marketing.service.UserServiceImpl;
-
-import jakarta.validation.Valid;
+import com.example.marketing.service.UserService;
 import lombok.RequiredArgsConstructor;
+
+import java.util.NoSuchElementException;
+
 
 @RestController
 @RequestMapping("/api/v1/users")
-@CrossOrigin(origins = "*")
-@Tag(name = "Users", description = "Gestión de usuarios del sistema")
 @RequiredArgsConstructor
 public class UserController {
+	private final UserService service;
+	private final JwtService jwtService;
+	private final PasswordEncoder passwordEncoder;
 
-	private final UserServiceImpl service;
+	@PostMapping("/login")
+	public ResponseEntity<UserLoginResponse> authenticate(@RequestBody UserLoginRequest loginRequest) {
+		User authenticatedUser = service.authenticate(loginRequest);
+		UserLoginResponse userLoginResponse = UserLoginMapper.toResponse(authenticatedUser);
 
-	@Operation(summary = "Obtener todos los usuarios")
-	@ApiResponse(responseCode = "200", description = "Usuarios encontrados", content = {
-			@Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = UserResponse.class)))})
-	@GetMapping
-	public List<UserResponse> getAll(
-			@RequestParam(required = false) Integer page,
-			@RequestParam(required = false) Integer size) {
-		if (page != null && size != null) {
-			return service.findAll(page, size);
+		String jwtToken = jwtService.generateToken(authenticatedUser);
+		userLoginResponse.setToken(jwtToken);
+		userLoginResponse.setExpiresIn(jwtService.getExpirationTime());
+		return ResponseEntity.ok(userLoginResponse);
+	}
+
+	// Registro público (solo puede crear usuarios con rol USER)
+	@PostMapping("/register")
+	public ResponseEntity<UserResponse> register(@Valid @RequestBody UserRequest user) {
+		// Forzar rol USER para registro público (ignorar lo que envíe el cliente)
+		user.setRole("ROLE_USER");
+
+		// Hashear contraseña
+		user.setPassword(passwordEncoder.encode(user.getPassword()));
+
+		try {
+			UserResponse created = service.create(user);
+			return ResponseEntity.status(HttpStatus.CREATED).body(created);
+		} catch (NoSuchElementException e) {
+			// El rol no existe en la BD
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+		} catch (Exception e) {
+			// Otro error (email duplicado, etc.)
+			return ResponseEntity.status(HttpStatus.CONFLICT).build();
 		}
-		return service.findAll();
 	}
 
-	@Operation(summary = "Obtener usuario por ID")
-	@ApiResponses(value = {
-			@ApiResponse(responseCode = "200", description = "Usuario encontrado", content = {
-					@Content(mediaType = "application/json", schema = @Schema(implementation = UserResponse.class)) }),
-			@ApiResponse(responseCode = "404", description = "Usuario no encontrado", content = @Content) })
-	@GetMapping("{id}")
-	public ResponseEntity<UserResponse> getById(@PathVariable Integer id) {
-		UserResponse response = service.findById(id);
-		return new ResponseEntity<>(response, HttpStatus.OK);
+	// Crear usuario con cualquier rol (solo ADMIN)
+	@PostMapping("/admin")
+	@PreAuthorize("hasRole('ADMIN')")
+	public ResponseEntity<UserResponse> createByAdmin(@RequestBody UserRequest user) {
+		user.setPassword(passwordEncoder.encode(user.getPassword()));
+		UserResponse created = service.create(user);
+		return ResponseEntity.status(HttpStatus.CREATED).body(created);
 	}
 
-	@Operation(summary = "Obtener usuario por email")
-	@ApiResponses(value = {
-			@ApiResponse(responseCode = "200", description = "Usuario encontrado", content = {
-					@Content(mediaType = "application/json", schema = @Schema(implementation = UserResponse.class)) }),
-			@ApiResponse(responseCode = "404", description = "Usuario no encontrado", content = @Content) })
-	@GetMapping("/email/{email}")
-	public ResponseEntity<UserResponse> getByEmail(@PathVariable String email) {
-		UserResponse response = service.findByEmail(email);
-		return new ResponseEntity<>(response, HttpStatus.OK);
-	}
-
-	@Operation(summary = "Crear nuevo usuario")
-	@ApiResponse(responseCode = "201", description = "Usuario creado", content = {
-			@Content(mediaType = "application/json", schema = @Schema(implementation = UserResponse.class)) })
-	@PostMapping
-	public ResponseEntity<UserResponse> create(@Valid @RequestBody UserRequest request) {
-		UserResponse response = service.create(request);
-		return new ResponseEntity<>(response, HttpStatus.CREATED);
-	}
-
-	@Operation(summary = "Actualizar usuario existente")
-	@PutMapping("{id}")
-	public ResponseEntity<UserResponse> update(@PathVariable Integer id, @Valid @RequestBody UserRequest request) {
-		UserResponse response = service.update(id, request);
-		return new ResponseEntity<>(response, HttpStatus.OK);
-	}
-
-	@Operation(summary = "Eliminar usuario")
-	@DeleteMapping("{id}")
-	public ResponseEntity<Void> delete(@PathVariable Integer id) {
-		service.delete(id);
-		return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-	}
-
-	@Operation(summary = "Obtener solo usuarios activos")
-	@GetMapping("/active")
-	public ResponseEntity<List<UserResponse>> getActiveUsers() {
-		return new ResponseEntity<>(service.findActiveUsers(), HttpStatus.OK);
-	}
-
-	@Operation(summary = "Buscar usuarios por nombre")
-	@GetMapping("/search")
-	public ResponseEntity<List<UserResponse>> searchByName(@RequestParam String name) {
-		return new ResponseEntity<>(service.searchByName(name), HttpStatus.OK);
-	}
-
-	@Operation(summary = "Verificar si existe un email")
-	@GetMapping("/exists")
-	public ResponseEntity<Boolean> existsByEmail(@RequestParam String email) {
-		return new ResponseEntity<>(service.existsByEmail(email), HttpStatus.OK);
-	}
+    /*@PostMapping("/login")
+    public ResponseEntity<UserResponse> authenticate(@RequestBody UserRequest request) {
+        User authenticatedUser = service.authenticate(request);
+        System.out.println(authenticatedUser.getEmail());
+        String jwtToken = jwtService.generateToken(authenticatedUser);
+        UserResponse userResponse = UserResponse.builder().token(jwtToken).expiresIn(jwtService.getExpirationTime()).build();
+        return ResponseEntity.ok(userResponse);
+    }*/
 }

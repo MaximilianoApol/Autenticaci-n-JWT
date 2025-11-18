@@ -14,17 +14,11 @@ import java.util.List;
 @AllArgsConstructor
 public class UserLoginResponse {
 
-	@JsonProperty("user_id")
-	private Integer userId;
-
 	@JsonProperty("email")
 	private String email;
 
-	@JsonProperty("full_name")
-	private String fullName;
-
 	@JsonProperty("roles")
-	private List<String> roles;
+	private String role;
 
 	@JsonProperty("token")
 	private String token;

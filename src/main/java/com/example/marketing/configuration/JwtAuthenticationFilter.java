@@ -18,66 +18,58 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import com.example.marketing.service.JwtService;
 
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 
-@Slf4j
 @Component
-@RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+	private HandlerExceptionResolver handlerExceptionResolver;
+	private JwtService jwtService;
+	private UserDetailsService userDetailsService;
 
-	private final JwtService jwtService;
-	private final UserDetailsService userDetailsService;
-	private final HandlerExceptionResolver handlerExceptionResolver;
+	public JwtAuthenticationFilter(
+			JwtService jwtService,
+			UserDetailsService userDetailsService,
+			HandlerExceptionResolver handlerExceptionResolver) {
+		this.jwtService = jwtService;
+		this.userDetailsService = userDetailsService;
+		this.handlerExceptionResolver = handlerExceptionResolver;
+	}
 
 	@Override
 	protected void doFilterInternal(
 			@NonNull HttpServletRequest request,
 			@NonNull HttpServletResponse response,
 			@NonNull FilterChain filterChain) throws ServletException, IOException {
-
 		final String authHeader = request.getHeader("Authorization");
 
-		// Si no hay header Authorization o no comienza con "Bearer ", continuar sin autenticar
 		if (authHeader == null || !authHeader.startsWith("Bearer ")) {
 			filterChain.doFilter(request, response);
 			return;
 		}
 
 		try {
-			// Extraer el token (quitar "Bearer ")
 			final String jwt = authHeader.substring(7);
-			final String userEmail = jwtService.extractUsername(jwt);
+			final String username = jwtService.extractUsername(jwt);
 
-			// Si hay email y no hay autenticación previa en el contexto
 			Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-			if (userEmail != null && authentication == null) {
-				// Cargar los detalles del usuario
-				UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
+			if (username != null && authentication == null) {
+				UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
 
-				// Validar el token
 				if (jwtService.isTokenValid(jwt, userDetails)) {
-					// Crear token de autenticación
 					UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
 							userDetails,
 							null,
-							userDetails.getAuthorities()
-					);
+							userDetails.getAuthorities());
+					userDetails.getAuthorities().forEach(authority -> System.out.println(authority.getAuthority()));
 
 					authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-
-					// Establecer la autenticación en el contexto de seguridad
 					SecurityContextHolder.getContext().setAuthentication(authToken);
-
-					log.debug("Usuario autenticado: {}", userEmail);
 				}
 			}
 
 			filterChain.doFilter(request, response);
 		} catch (Exception exception) {
-			log.error("Error en el filtro JWT: {}", exception.getMessage());
 			handlerExceptionResolver.resolveException(request, response, null, exception);
 		}
 	}

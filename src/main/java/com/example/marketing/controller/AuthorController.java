@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.example.marketing.dto.AuthorRequest;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 @RequestMapping("/api/v1/authors")
 @CrossOrigin(origins = "*", methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.DELETE, RequestMethod.PUT})
 @Tag(name = "Authors", description = "Provides methods for managing authors")
+@SecurityRequirement(name = "bearerAuth")  // ← Esta línea hace que todos los endpoints requieran autenticación
 @RequiredArgsConstructor
 @Validated
 public class AuthorController {
@@ -111,39 +113,6 @@ public class AuthorController {
 			@Valid @RequestBody AuthorRequest request) {
 		AuthorResponse response = service.update(id, request);
 		return ResponseEntity.ok(response);
-	}
-
-
-
-	@Operation(summary = "Get negative influencers with pagination",
-			description = "Find influencers with high-confidence negative publications (>0.85) and many followers (>100K)")
-	@ApiResponse(responseCode = "200", description = "List of negative influencers",
-			content = @Content(mediaType = "application/json",
-					array = @ArraySchema(schema = @Schema(implementation = AuthorResponse.class))))
-	@GetMapping(value = "/alerts/negative-influencers", params = {"page", "pageSize"})
-	public ResponseEntity<List<AuthorResponse>> getNegativeInfluencersPaginated(
-			@RequestParam(value = "page", defaultValue = "0") int page,
-			@RequestParam(value = "pageSize", defaultValue = "10") int pageSize) {
-
-		List<AuthorResponse> all = service.getNegativeInfluencers();
-		int fromIndex = page * pageSize;
-		int toIndex = Math.min(fromIndex + pageSize, all.size());
-		if (fromIndex >= all.size()) return ResponseEntity.ok(Collections.emptyList());
-
-		return ResponseEntity.ok(all.subList(fromIndex, toIndex));
-	}
-
-	@Operation(summary = "Detect potential spam",
-			description = "Find authors with low follower count (<100) publishing content with suspicious keywords")
-	@ApiResponse(responseCode = "200", description = "List of potential spammers",
-			content = @Content(mediaType = "application/json",
-					array = @ArraySchema(schema = @Schema(implementation = AuthorResponse.class))))
-	@GetMapping("/alerts/potential-spam")
-	public ResponseEntity<List<AuthorResponse>> getPotentialSpam(
-			@Parameter(description = "Keyword to search in publications", required = true)
-			@RequestParam String keyword) {
-		List<AuthorResponse> authors = service.getPotentialSpam(keyword);
-		return ResponseEntity.ok(authors);
 	}
 
 	@Operation(summary = "Get verified authors with pagination")

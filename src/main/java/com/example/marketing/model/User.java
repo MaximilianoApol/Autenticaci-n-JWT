@@ -1,78 +1,58 @@
 package com.example.marketing.model;
 
-import java.time.OffsetDateTime;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import jakarta.persistence.*;
+import lombok.*;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.security.core.userdetails.UserDetails;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
-import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import java.time.OffsetDateTime;
+import java.util.Set;
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
+@Getter
+@Setter
 @Entity
+@Builder
 @Table(name = "users")
 public class User implements UserDetails {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	@Column(name = "user_id")
+	@JsonProperty("user_id")
 	private Integer userId;
 
 	@Column(name = "full_name", nullable = false, length = 100)
+	@JsonProperty("full_name")
 	private String fullName;
 
 	@Column(name = "email", nullable = false, unique = true, length = 100)
+	@JsonProperty("email")
 	private String email;
 
-	@Column(name = "password_hash", nullable = false)
+	@Column(name = "password_hash", nullable = false , length = 255)
 	@JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-	private String passwordHash;
+	private String password;
 
 	@Column(name = "is_active", nullable = false)
-	private Boolean isActive = true;
+	@JsonProperty("is_active")
+	private Boolean active = true;
 
 	@Column(name = "creation_date", nullable = false)
+	@JsonProperty("creation_date")
 	private OffsetDateTime creationDate = OffsetDateTime.now();
 
-	// Relación muchos a muchos con roles a través de user_roles
+	// 🔥 Relación directa User -> Role (Many-to-Many)
 	@ManyToMany(fetch = FetchType.EAGER)
-	@JoinTable(
-			name = "user_roles",
-			joinColumns = @JoinColumn(name = "user_id"),
-			inverseJoinColumns = @JoinColumn(name = "role_id")
-	)
-	private Set<Role> roles = new HashSet<>();
+	@JoinTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"), inverseJoinColumns = @JoinColumn(name = "role_id"))
+	private Set<Role> authorities;
 
-	// ============= Implementación de UserDetails =============
-
-	@Override
-	public Collection<? extends GrantedAuthority> getAuthorities() {
-		return roles.stream()
-				.map(role -> new SimpleGrantedAuthority(role.getRoleName()))
-				.collect(Collectors.toSet());
-	}
-
-	@Override
-	public String getPassword() {
-		return passwordHash;
-	}
 
 	@Override
 	public String getUsername() {
-		return email; // Usamos el email como username
+		return getEmail();
 	}
 
 	@Override
@@ -92,6 +72,6 @@ public class User implements UserDetails {
 
 	@Override
 	public boolean isEnabled() {
-		return isActive != null && isActive;
+		return true;
 	}
 }

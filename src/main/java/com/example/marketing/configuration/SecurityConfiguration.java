@@ -1,5 +1,7 @@
 package com.example.marketing.configuration;
 
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -23,6 +25,13 @@ import static org.springframework.security.config.Customizer.withDefaults;
 @EnableWebSecurity
 @EnableMethodSecurity
 @RequiredArgsConstructor
+@SecurityScheme(
+		name = "bearerAuth",
+		type = SecuritySchemeType.HTTP,
+		bearerFormat = "JWT",
+		scheme = "bearer",
+		description = "JWT Authentication"
+)
 public class SecurityConfiguration {
 
 	private final AuthenticationProvider authenticationProvider;
@@ -30,79 +39,77 @@ public class SecurityConfiguration {
 
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+
 		http
-				// Deshabilitar CSRF (no es necesario para APIs stateless con JWT)
 				.csrf(csrf -> csrf.disable())
 
-				// Habilitar CORS
+				// activar CORS, lo que llama a corsConfigurationSource()
 				.cors(withDefaults())
 
-				// Configurar gestión de sesiones como STATELESS
 				.sessionManagement(session ->
-						session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+						session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+				)
 
-				// Configurar autorización de endpoints
 				.authorizeHttpRequests(auth -> auth
-						// Endpoints públicos (sin autenticación)
+						// Endpoints públicos
 						.requestMatchers(
-								"/api/v1/auth/**",           // Autenticación y registro
-								"/doc/**",                   // Swagger UI
-								"/swagger-ui/**",            // Swagger UI recursos
-								"/v3/api-docs/**",           // OpenAPI docs
-								"/swagger-ui.html"           // Swagger HTML
+								"/api/v1/auth/**",
+								"/api/v1/users/login",
+								"/api/v1/users/register",  // ← Público para registro
+								"/swagger-ui/**",
+								"/swagger-ui.html",
+								"/v3/api-docs/**",
+								"/doc/**"
 						).permitAll()
 
-						// Endpoints protegidos por roles
-						.requestMatchers("/api/v1/authors/**").hasAnyRole("ADMIN", "USER")
-						.requestMatchers("/api/v1/users/**").hasRole("ADMIN")
+						// Rutas con roles
+						.requestMatchers("/api/v1/authors/**")
+						.hasAnyRole("ADMIN", "USER")
 
-						// Cualquier otra petición requiere autenticación
+						// Otros endpoints de users (que NO sean login/register)
+						.requestMatchers("/api/v1/users/**")
+						.hasRole("ADMIN")
+
 						.anyRequest().authenticated()
 				)
 
-				// Configurar el provider de autenticación
 				.authenticationProvider(authenticationProvider)
-
-				// Agregar el filtro JWT antes del filtro de autenticación estándar
 				.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
 		return http.build();
 	}
 
-	/**
-	 * Configuración de CORS
-	 */
 	@Bean
 	public CorsConfigurationSource corsConfigurationSource() {
-		CorsConfiguration configuration = new CorsConfiguration();
 
-		// Orígenes permitidos (configurable por environment)
-		configuration.setAllowedOrigins(List.of(
-				"http://localhost:3000",      // React dev
-				"http://localhost:4200",      // Angular dev
-				"http://localhost:8080"       // Mismo origen
+		CorsConfiguration config = new CorsConfiguration();
+
+		// para desarrollo, dejarlo abierto
+		config.setAllowedOrigins(List.of(
+				"http://localhost:3000",
+				"http://localhost:4200",
+				"http://localhost:8080",
+				"http://127.0.0.1:8080"
 		));
 
-		// Métodos HTTP permitidos
-		configuration.setAllowedMethods(List.of(
+		config.setAllowedMethods(List.of(
 				"GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"
 		));
 
-		// Headers permitidos
-		configuration.setAllowedHeaders(List.of(
+		config.setAllowedHeaders(List.of(
 				"Authorization",
 				"Content-Type",
 				"Accept"
 		));
 
-		// Permitir credenciales
-		configuration.setAllowCredentials(true);
+		config.setExposedHeaders(List.of("Authorization"));
 
-		// Tiempo de cache para preflight requests
-		configuration.setMaxAge(3600L);
+		config.setAllowCredentials(false); // NO usamos cookies, solo JWT por header
+
+		config.setMaxAge(3600L);
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-		source.registerCorsConfiguration("/**", configuration);
+		source.registerCorsConfiguration("/**", config);
 
 		return source;
 	}

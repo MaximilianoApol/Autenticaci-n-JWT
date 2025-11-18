@@ -109,32 +109,6 @@ public class AuthorServiceImpl implements AuthorService {
 	}
 
 
-	@Override
-	@Transactional(readOnly = true)
-	public List<AuthorResponse> getNegativeInfluencers() {
-		log.debug("Buscando influencers negativos (Regla 1)");
-
-		return repository.findNegativeInfluencers()
-				.stream()
-				.map(AuthorMapper::toResponse)
-				.collect(Collectors.toList());
-	}
-
-	@Override
-	@Transactional(readOnly = true)
-	public List<AuthorResponse> getPotentialSpam(String keyword) {
-		log.debug("Buscando potencial spam con keyword: {}", keyword);
-
-		if (keyword == null || keyword.trim().isEmpty()) {
-			throw new IllegalArgumentException("Keyword cannot be empty");
-		}
-
-		return repository.findPotentialSpam(keyword)
-				.stream()
-				.map(AuthorMapper::toResponse)
-				.collect(Collectors.toList());
-	}
-
 
 	@Override
 	@Transactional(readOnly = true)

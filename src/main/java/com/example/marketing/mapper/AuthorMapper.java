@@ -26,7 +26,7 @@ public class AuthorMapper {
     }
 
 
-//      Convierte AuthorRequest DTO a nueva entidad Author
+    //      Convierte AuthorRequest DTO a nueva entidad Author
     public static Author toEntity(AuthorRequest request) {
         if (request == null) {
             return null;
@@ -43,7 +43,7 @@ public class AuthorMapper {
     }
 
 
-//     * Actualiza una entidad Author existente con datos de AuthorRequest
+    //     * Actualiza una entidad Author existente con datos de AuthorRequest
     public static void copyToEntity(AuthorRequest request, Author existing) {
         if (request == null || existing == null) {
             return;

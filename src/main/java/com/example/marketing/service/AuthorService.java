@@ -13,8 +13,7 @@ public interface AuthorService {
 	AuthorResponse create(AuthorRequest request);
 	AuthorResponse update(Integer authorApiId, AuthorRequest request);
 
-	List<AuthorResponse> getNegativeInfluencers();
-	List<AuthorResponse> getPotentialSpam(String keyword);
+
 	List<AuthorResponse> findVerifiedAuthors();
 	List<AuthorResponse> findPriorityInfluencers();
 	List<AuthorResponse> searchByUsername(String search);
